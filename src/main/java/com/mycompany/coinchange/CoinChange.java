@@ -16,9 +16,13 @@ public class CoinChange {
         
         System.out.println("hello this is the first commit"); //test
         
-        // trying out greedy algo 
+        // trying out greedy algo vs DP
         int[] gbp = CurrencyLoader.load("data/gbp_predecimal.txt");
-        Result r = new GreedySolver().solve(gbp, 48);
-        System.out.println(r.coinCount + " coins: " + r.coinsUsed);
+
+        Result g = new GreedySolver().solve(gbp, 48);
+        Result d = new DPSolver().solve(gbp, 48);
+
+        System.out.println("Greedy: " + g.coinCount + " coins " + g.coinsUsed);
+        System.out.println("DP:     " + d.coinCount + " coins " + d.coinsUsed);
     }
 }
