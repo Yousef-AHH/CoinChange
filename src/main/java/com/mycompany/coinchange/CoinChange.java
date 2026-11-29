@@ -12,6 +12,6 @@ public class CoinChange {
 
     public static void main(String[] args) {
         
-        System.out.println("hello this is the first commit");
+        System.out.println("hello this is the first commit"); //test
     }
 }
