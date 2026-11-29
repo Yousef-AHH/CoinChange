@@ -24,5 +24,13 @@ public class CoinChange {
 
         System.out.println("Greedy: " + g.coinCount + " coins " + g.coinsUsed);
         System.out.println("DP:     " + d.coinCount + " coins " + d.coinsUsed);
+        
+        
+        // trying waysCounter 
+        int[] usd = CurrencyLoader.load("data/usd.txt");
+        System.out.println("Ways to make $1: " + WaysCounter.count(usd, 100));   // 293
+
+        int[] small = {1, 2};
+        System.out.println("Ways to make 4 with {1,2}: " + WaysCounter.count(small, 4));  // 3
     }
 }
