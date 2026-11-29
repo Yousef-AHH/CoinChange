@@ -10,4 +10,13 @@ package com.mycompany.coinchange;
  */
 public class DPSolver implements CoinChangeSolver {
     
+    @Override
+public Result solve(int[] coins, int amount) {
+    return Result.impossible();   // placeholder until you write the real logic
+}
+
+@Override
+public String name() {
+    return "Dynamic Programming";              
+}
 }
