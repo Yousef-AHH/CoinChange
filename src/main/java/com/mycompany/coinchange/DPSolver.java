@@ -14,55 +14,60 @@ import java.util.List;
 
 public class DPSolver implements CoinChangeSolver {
     
-    private static final int INF = Integer.MAX_VALUE;   // "not reachable yet"
+    private static final int INF = Integer.MAX_VALUE;   // "not reachable"
 
     @Override
     public Result solve(int[] coins, int amount) {
-        // dp[i]       = minimum number of coins to make amount i
-        // lastCoin[i] = the coin used last to reach that minimum
-        int[] dp = new int[amount + 1];
-        int[] lastCoin = new int[amount + 1];
+        int k = coins.length;
 
-        dp[0] = 0;                       // 0 coins are needed to make 0
+        // dp[j][i] = minimum coins to make amount i using only the first j coins
+        int[][] dp = new int[k + 1][amount + 1];
 
-        // 1. Fill the table from 1 up to amount
+        // Row 0: no coins available -> only amount 0 is possible
+        dp[0][0] = 0;
         for (int i = 1; i <= amount; i++) {
-            dp[i] = INF;
-            lastCoin[i] = -1;
+            dp[0][i] = INF;
+        }
 
-            for (int j = 0; j < coins.length; j++) {
-                int coin = coins[j];
+        // 1. Fill the table row by row (one row per coin)
+        for (int j = 1; j <= k; j++) {
+            int coin = coins[j - 1];                // row j uses coin number j-1 of the array
 
-                if (coin <= i && dp[i - coin] != INF) {
-                    int candidate = dp[i - coin] + 1;   // use this coin + best way to make the rest
-                    if (candidate < dp[i]) {
-                        dp[i] = candidate;
-                        lastCoin[i] = coin;
-                    }
+            for (int i = 0; i <= amount; i++) {
+                // Option A: don't use this coin -> same as the row above
+                dp[j][i] = dp[j - 1][i];                                  // option A
+                
+                if (coin <= i && dp[j][i - coin] != INF) {
+                    dp[j][i] = Math.min(dp[j][i], dp[j][i - coin] + 1);   // min(A, B)
                 }
             }
         }
 
-        // 2. If the amount was never reached, it's impossible
-        if (dp[amount] == INF) {
+        // 2. Answer is in the bottom-right cell
+        if (dp[k][amount] == INF) {
             return Result.impossible();
         }
 
-        // 3. Walk backwards through lastCoin to recover which coins were used
+        // 3. Walk back from the bottom-right cell to recover the coins
         List<Integer> used = new ArrayList<>();
-        int current = amount;
-        while (current > 0) {
-            int coin = lastCoin[current];
-            used.add(coin);
-            current = current - coin;
+        int j = k;
+        int i = amount;
+        while (i > 0) {
+            if (dp[j][i] == dp[j - 1][i]) {
+                j--;                                // coin j wasn't needed -> move up a row
+            } else {
+                int coin = coins[j - 1];
+                used.add(coin);                     // coin j was used -> take it, stay in this row
+                i = i - coin;
+            }
         }
 
-        return new Result(true, dp[amount], used);
+        return new Result(true, dp[k][amount], used);
     }
 
     @Override
     public String name() {
-        return "Dynamic Programming";
+        return "Dynamic Programming (2D)";
     }             
 
 }
