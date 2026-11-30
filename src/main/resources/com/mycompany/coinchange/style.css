@@ -1,10 +1,18 @@
 .root { -fx-font-size: 14px; }
 
-.error { -fx-text-fill: #b3261e; -fx-font-weight: bold; }
-.message { -fx-padding: 10; -fx-font-size: 16px; -fx-font-weight: bold; -fx-background-radius: 5; }
-.message-good    { -fx-background-color: #d7f2dc; -fx-text-fill: #0b5a1a; }
-.message-warning { -fx-background-color: #ffe9bd; -fx-text-fill: #6b4300; }
-.message-bad     { -fx-background-color: #fbdad8; -fx-text-fill: #8c1d18; }
+.error { -fx-font-weight: bold; }
+.message { -fx-padding: 8; -fx-font-size: 16px; -fx-font-weight: bold; -fx-border-color: gray; }
+
+/* ATM (no colours, only sizes and borders) */
+.atm-panel { -fx-padding: 15; -fx-border-color: gray; }
+.atm-title { -fx-font-size: 20px; -fx-font-weight: bold; }
+.atm-display { -fx-font-size: 20px; -fx-alignment: center-right; }
+.atm-key { -fx-font-size: 15px; -fx-padding: 2; }
+.atm-withdraw { -fx-font-size: 17px; -fx-font-weight: bold; -fx-base: #ececec; }
+.atm-cash, .atm-cash > .viewport { -fx-background-color: transparent; }
+.atm-coin { -fx-border-color: gray; -fx-border-width: 2; -fx-border-radius: 35; -fx-min-height: 64; -fx-min-width: 64;
+            -fx-padding: 0 10 0 10; -fx-alignment: center; -fx-font-size: 17px; -fx-font-weight: bold; }
+.atm-times { -fx-font-size: 18px; -fx-font-weight: bold; }
 
 /* Benchmark chart: 0 Greedy, 1 DP, 2 Branch and Bound, 3 BFS (dash + shapes keep overlapping lines readable) */
 .chart-plot-background { -fx-background-color: white; }

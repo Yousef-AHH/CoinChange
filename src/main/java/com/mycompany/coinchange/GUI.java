@@ -33,14 +33,18 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.util.StringConverter;
 
 // The whole JavaFX window, in one class. Each tab is a small nested class:
-//   SolveTab       (uses SolveTask in the background)
+//   AtmTab         (uses SolveTask in the background)
 //   BenchmarkTab   (runs Benchmark and charts its CSV)
 // GUI does not extend Application, so Java lets us run JavaFX from the classpath (NetBeans' Run button).
 public class GUI {
@@ -54,10 +58,10 @@ public class GUI {
     private static void showWindow(Stage stage) {
         TabPane tabs = new TabPane();
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        tabs.getTabs().add(new SolveTab());
+        tabs.getTabs().add(new AtmTab());
         tabs.getTabs().add(new BenchmarkTab());
 
-        Scene scene = new Scene(tabs, 1150, 720);
+        Scene scene = new Scene(tabs, 1150, 760);
         scene.getStylesheets().add(GUI.class.getResource("style.css").toExternalForm());
 
         stage.setTitle("Coin Change Optimizer");
@@ -72,26 +76,31 @@ public class GUI {
         thread.start();
     }
 
-    // ==================== SOLVE TAB ====================
+    // ==================== ATM TAB ====================
 
-    // Tab 1: pick a currency and an amount, run all the algorithms, compare the results.
-    static class SolveTab extends Tab {
+    // Tab 1: a simple ATM. Choose a currency, type an amount, get the coins, compare the algorithms.
+    static class AtmTab extends Tab {
 
         private static final String DATA_FOLDER = "data";
 
         private final ComboBox<String> fileBox = new ComboBox<>();
         private final Button browseButton = new Button("Browse...");
         private final TextField amountField = new TextField();
-        private final Button solveButton = new Button("Solve");
+        private final GridPane keypad = new GridPane();
+        private final Button solveButton = new Button("Withdraw");
+        private final Label coinsLabel = new Label();               // the coins of the chosen currency
         private final Label errorLabel = new Label();
+        private int maxAmount = Integer.MAX_VALUE - 1;              // largest withdrawal for this currency
         private final Label infoLabel = new Label();
         private final Label messageLabel = new Label();
         private final Label waysLabel = new Label();
+        private final Label cashTitle = new Label();
+        private final FlowPane cashPane = new FlowPane(12, 12);     // the coins that "come out"
         private final TableView<ResultRow> table = new TableView<>();
 
         // Builds the layout of the tab
-        public SolveTab() {
-            super("Solve");
+        public AtmTab() {
+            super("ATM");
             fileBox.setId("fileBox");
             amountField.setId("amountField");
             solveButton.setId("solveButton");
@@ -104,21 +113,159 @@ public class GUI {
 
             browseButton.setOnAction(e -> browse());
             solveButton.setOnAction(e -> solve());
-            fileBox.setOnAction(e -> clearResults());
+            fileBox.valueProperty().addListener((obs, oldPath, newPath) -> currencyChosen(newPath));
             amountField.textProperty().addListener((obs, oldText, newText) -> clearResults());
 
-            HBox inputs = new HBox(10, new Label("Currency:"), fileBox, browseButton,
-                    new Label("Amount:"), amountField, solveButton);
-            inputs.setAlignment(Pos.CENTER_LEFT);
+            fileBox.setConverter(new StringConverter<String>() {
+                @Override
+                public String toString(String path) {
+                    return path == null ? "" : currencyName(path);
+                }
+
+                @Override
+                public String fromString(String text) {
+                    return text;                    // never used: the dropdown is not editable
+                }
+            });
 
             buildTable();
+            HBox machine = new HBox(15, buildInputPanel(), buildCashPanel());
             VBox.setVgrow(table, Priority.ALWAYS);
-            VBox root = new VBox(10, inputs, errorLabel, infoLabel, messageLabel, waysLabel, table);
+            VBox root = new VBox(10, machine, table);
             root.setPadding(new Insets(15));
             setContent(root);
 
             clearResults();
             loadFileNames();
+        }
+
+        // Left side of the machine: step 1 (currency), step 2 (amount and keypad), Withdraw
+        private VBox buildInputPanel() {
+            Label title = new Label("ATM - Withdraw");
+            title.getStyleClass().add("atm-title");
+            amountField.getStyleClass().add("atm-display");
+            solveButton.getStyleClass().add("atm-withdraw");
+            solveButton.setMaxWidth(Double.MAX_VALUE);
+            errorLabel.setWrapText(true);
+            coinsLabel.setId("coinsLabel");
+            coinsLabel.setWrapText(true);
+            coinsLabel.setMinHeight(Region.USE_PREF_SIZE);
+
+            VBox panel = new VBox(8, title,
+                    new Label("1. Choose your currency"), new HBox(8, fileBox, browseButton), coinsLabel,
+                    new Label("2. Enter the amount"), amountField, buildKeypad(), solveButton, errorLabel);
+            panel.getStyleClass().add("atm-panel");
+            panel.setMinWidth(390);
+            panel.setMaxWidth(390);
+            return panel;
+        }
+
+        // Called when the user picks a currency: shows its coins and the largest amount
+        private void currencyChosen(String path) {
+            clearResults();
+            coinsLabel.setText("");
+            maxAmount = Integer.MAX_VALUE - 1;
+            try {
+                int[] coins = CurrencyLoader.load(path);
+                Arrays.sort(coins);
+                String text = "Coins available: ";
+                for (int i = 0; i < coins.length; i++) {
+                    if (i > 0) {
+                        text += ", ";
+                    }
+                    text += coins[i];
+                }
+                maxAmount = maxAmountFor(coins);
+                coinsLabel.setText(text + "\nMaximum amount: " + String.format(Locale.ROOT, "%,d", maxAmount));
+            } catch (IOException | IllegalArgumentException e) {
+                showError(friendlyError(e));
+            }
+        }
+
+        // The solvers accept a reduced amount up to MAX_TABLE, so the real limit is MAX_TABLE x GCD
+        private static int maxAmountFor(int[] coins) {
+            int g = CurrencyLoader.gcdOf(coins);
+            long max = (long) SolveTask.MAX_TABLE * g;      // long: this product can be too big for an int
+            if (max > Integer.MAX_VALUE - 1) {
+                max = Integer.MAX_VALUE - 1;
+                max = max - max % g;                        // stay on a multiple of the GCD
+            }
+            return (int) max;
+        }
+
+        // The number keys, 3 per row
+        private GridPane buildKeypad() {
+            String[] keys = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "Delete"};
+            keypad.setHgap(6);
+            keypad.setVgap(6);
+            for (int i = 0; i < keys.length; i++) {
+                String key = keys[i];
+                Button button = new Button(key);
+                button.getStyleClass().add("atm-key");
+                button.setPrefSize(117, 34);
+                button.setOnAction(e -> pressKey(key));
+                keypad.add(button, i % 3, i / 3);
+            }
+            return keypad;
+        }
+
+        // Changes the amount the way an ATM key does
+        private void pressKey(String key) {
+            String text = amountField.getText();
+            if (key.equals("Clear")) {
+                amountField.setText("");
+            } else if (key.equals("Delete")) {
+                amountField.setText(text.isEmpty() ? "" : text.substring(0, text.length() - 1));
+            } else {
+                amountField.setText(text + key);
+            }
+        }
+
+        // Right side of the machine: the coins, then the messages about the algorithms
+        private VBox buildCashPanel() {
+            cashTitle.getStyleClass().add("atm-title");
+            ScrollPane cashScroll = new ScrollPane(cashPane);
+            cashScroll.setFitToWidth(true);
+            cashScroll.getStyleClass().add("atm-cash");
+            VBox.setVgrow(cashScroll, Priority.ALWAYS);
+
+            VBox panel = new VBox(8, cashTitle, cashScroll, messageLabel, waysLabel, infoLabel);
+            infoLabel.setMinHeight(Region.USE_PREF_SIZE);       // never cut these texts off
+            messageLabel.setMinHeight(Region.USE_PREF_SIZE);
+            cashScroll.setMinHeight(0);                         // the coins scroll instead
+            HBox.setHgrow(panel, Priority.ALWAYS);
+            return panel;
+        }
+
+        // Shows one card per kind of coin, e.g. "24" with "x 2" under it
+        private void showCash(SolveReport report) {
+            if (report.cash == null) {
+                cashTitle.setText("No coins dispensed");
+                return;
+            }
+            cashTitle.setText("Please take your coins: " + report.cashCount);
+            for (int i = 0; i < report.cash.size(); i++) {
+                int[] group = report.cash.get(i);               // {coin, how many times}
+                Label coin = new Label(String.valueOf(group[0]));
+                coin.getStyleClass().add("atm-coin");
+                Label times = new Label("x " + group[1]);
+                times.getStyleClass().add("atm-times");
+                VBox card = new VBox(4, coin, times);
+                card.setAlignment(Pos.CENTER);
+                cashPane.getChildren().add(card);
+            }
+        }
+
+        // A readable name for the files we know; other files show their file name
+        private static String currencyName(String path) {
+            String name = new File(path).getName();
+            switch (name) {
+                case "usd.txt":            return "US Dollar (in cents)";
+                case "eur.txt":            return "Euro (in cents)";
+                case "lbp.txt":            return "Lebanese Pound";
+                case "gbp_predecimal.txt": return "Old British Pence";
+                default:                   return name;
+            }
         }
 
         // Fills the dropdown with the .txt files of the data folder
@@ -164,7 +311,7 @@ public class GUI {
             addColumn("Time (ms)", 100);
             addColumn("Verdict", 150);
             addColumn("Coins used", 480);
-            table.setPlaceholder(new Label("Choose a currency and an amount, then press Solve."));
+            table.setPlaceholder(new Label("Choose a currency and an amount, then press Withdraw."));
         }
 
         // Adds one text column; long texts also get a tooltip so they can be read in full
@@ -208,8 +355,9 @@ public class GUI {
             } catch (NumberFormatException e) {
                 amount = -1;                            // not a whole number (or too big): rejected just below
             }
-            if (amount < 0 || amount == Integer.MAX_VALUE) {
-                showError("Please enter a whole number from 0 to " + (Integer.MAX_VALUE - 1) + ".");
+            if (amount < 0 || amount > maxAmount) {
+                showError("Please enter a whole number from 0 to "
+                        + String.format(Locale.ROOT, "%,d", maxAmount) + ".");
                 return;
             }
 
@@ -223,7 +371,7 @@ public class GUI {
                 showError(friendlyError(task.getException()));
             });
             setBusy(true);
-            infoLabel.setText("Solving...");
+            infoLabel.setText("Counting your coins...");
             runInBackground(task);
         }
 
@@ -245,9 +393,10 @@ public class GUI {
         private void showReport(SolveReport report) {
             infoLabel.setText(report.info);
             messageLabel.setText(report.message);
-            messageLabel.getStyleClass().setAll("label", "message", report.style);
+            messageLabel.getStyleClass().setAll("label", "message");
             waysLabel.setText(report.ways);
             table.getItems().setAll(report.rows);
+            showCash(report);
         }
 
         // Disables the inputs while a task is running
@@ -255,10 +404,11 @@ public class GUI {
             fileBox.setDisable(busy);
             browseButton.setDisable(busy);
             amountField.setDisable(busy);
+            keypad.setDisable(busy);
             solveButton.setDisable(busy);
         }
 
-        // Shows a red error line
+        // Shows an error line
         private void showError(String text) {
             infoLabel.setText("");
             errorLabel.setText(text);
@@ -272,6 +422,8 @@ public class GUI {
             messageLabel.getStyleClass().setAll("label");
             waysLabel.setText("");
             table.getItems().clear();
+            cashPane.getChildren().clear();
+            cashTitle.setText("Your coins will appear here");
         }
     }
 
@@ -294,7 +446,6 @@ public class GUI {
         protected SolveReport call() throws IOException {
             SolveReport report = new SolveReport();
             int[] coins = CurrencyLoader.load(path);
-            report.info = "Coins: " + Arrays.toString(coins);
 
             // 1. GCD step: shrink the problem without changing the answer
             int g = CurrencyLoader.gcdOf(coins);
@@ -308,8 +459,8 @@ public class GUI {
             }
             int reducedAmount = amount / g;
             if (g > 1) {
-                report.info += "\nAll coins are multiples of " + g + ", so we solve for "
-                        + reducedAmount + " instead of " + amount + ".";
+                report.info += "All coins are multiples of " + g + ", so we solve for "
+                        + reducedAmount + " instead of " + amount + ".\n";
             }
             if (reducedAmount > MAX_TABLE) {
                 report.message = "Amount too large: the DP table would need too much memory. Try a smaller amount.";
@@ -328,7 +479,7 @@ public class GUI {
             }
             Result greedy = results[0];
             Result optimum = results[solvers.length - 1];
-            report.info += "\nBFS explored " + bfs.getNumOfStates() + " states.";
+            report.info += "BFS explored " + bfs.getNumOfStates() + " states.";
 
             // 3. One table row per solver, graded against BFS
             for (int s = 0; s < solvers.length; s++) {
@@ -340,6 +491,12 @@ public class GUI {
                 report.rows.add(new ResultRow(solvers[s].name(), count, time, verdict, used));
             }
 
+            // The ATM gives out the BFS answer: it is the verified optimum
+            if (optimum.possible) {
+                report.cash = groupCoins(optimum.coinsUsed, g);
+                report.cashCount = optimum.coinCount;
+            }
+
             // 4. Was greedy optimal?  5. How many ways are there?
             setGreedyMessage(report, greedy, optimum,
                     BFSVerifier.verify(greedy, reduced, reducedAmount, optimum));
@@ -347,17 +504,15 @@ public class GUI {
             return report;
         }
 
-        // Chooses the highlighted message and its colour
+        // Chooses the highlighted message
         private static void setGreedyMessage(SolveReport report, Result greedy, Result optimum,
                                              BFSVerifier.Verdict verdict) {
             if (!optimum.possible) {
                 report.message = "No combination of these coins makes this amount.";
             } else if (verdict == BFSVerifier.Verdict.CORRECT) {
                 report.message = "✔ Greedy was optimal for this amount.";
-                report.style = "message-good";
             } else if (verdict == BFSVerifier.Verdict.SUBOPTIMAL) {
                 report.message = "⚠ Greedy was NOT optimal (" + greedy.coinCount + " vs " + optimum.coinCount + " coins).";
-                report.style = "message-warning";
             } else if (verdict == BFSVerifier.Verdict.MISSED_SOLUTION) {
                 report.message = "✘ Greedy FAILED: it could not pay the amount, but an exact answer uses "
                         + optimum.coinCount + " coins.";
@@ -379,43 +534,54 @@ public class GUI {
             return "Number of ways: " + text;
         }
 
-        // Turns [24, 6, 24] into "2 x 24 + 1 x 6", multiplying back by the GCD
-        static String describe(List<Integer> coinsUsed, int g) {
-            if (coinsUsed.isEmpty()) {
-                return "(no coins)";
-            }
+        // Turns [24, 6, 24] into {24, 2}, {6, 1}, largest coin first, multiplying back by the GCD
+        private static List<int[]> groupCoins(List<Integer> coinsUsed, int g) {
             List<Integer> sorted = new ArrayList<>(coinsUsed);
             Collections.sort(sorted, Collections.reverseOrder());
 
-            StringBuilder sb = new StringBuilder();
+            List<int[]> groups = new ArrayList<>();
             int count = 0;
             for (int i = 0; i < sorted.size(); i++) {
                 int coin = sorted.get(i);
                 count++;
                 boolean lastOfGroup = i == sorted.size() - 1 || sorted.get(i + 1) != coin;
                 if (lastOfGroup) {
-                    if (sb.length() > 0) {
-                        sb.append(" + ");
-                    }
-                    sb.append(count).append(" x ").append(coin * g);
+                    groups.add(new int[] {coin * g, count});
                     count = 0;
                 }
+            }
+            return groups;
+        }
+
+        // Turns [24, 6, 24] into "2 x 24 + 1 x 6"
+        private static String describe(List<Integer> coinsUsed, int g) {
+            if (coinsUsed.isEmpty()) {
+                return "(no coins)";
+            }
+            List<int[]> groups = groupCoins(coinsUsed, g);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < groups.size(); i++) {
+                if (i > 0) {
+                    sb.append(" + ");
+                }
+                sb.append(groups.get(i)[1]).append(" x ").append(groups.get(i)[0]);
             }
             return sb.toString();
         }
     }
 
-    // Everything the Solve tab shows after one run.
+    // Everything the ATM tab shows after one run.
     static class SolveReport {
 
         final List<ResultRow> rows = new ArrayList<>();
-        String info = "";               // coins, GCD step, BFS states
+        String info = "";               // GCD step, BFS states
         String message = "";            // the highlighted message
-        String style = "message-bad";   // CSS class of that message
         String ways = "";
+        List<int[]> cash = null;        // what the ATM gives out: {coin, times}, or null if it can't pay
+        int cashCount = 0;
     }
 
-    // One line of the results table in the Solve tab.
+    // One line of the results table in the ATM tab.
     static class ResultRow {
 
         final String algorithm;
