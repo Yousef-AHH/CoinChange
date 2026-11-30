@@ -1,36 +1,34 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- */
-
 package com.mycompany.coinchange;
 
 import java.io.IOException;
 
-/**
- *
- * @author yousefelarabielazzouzi
- */
 public class CoinChange {
 
     public static void main(String[] args) throws IOException {
-        
-        System.out.println("hello this is the first commit"); //test
-        
-        // trying out greedy algo vs DP
+
+        // Greedy vs DP vs Branch and Bound vs BFS on a non-canonical currency
         int[] gbp = CurrencyLoader.load("data/gbp_predecimal.txt");
+        int amount = 48;
 
-        Result g = new GreedySolver().solve(gbp, 48);
-        Result d = new DPSolver().solve(gbp, 48);
+        CoinChangeSolver[] solvers = {
+            new GreedySolver(), new DPSolver(), new BranchAndBoundSolver(), new BFSVerifier()
+        };
 
-        System.out.println("Greedy: " + g.coinCount + " coins " + g.coinsUsed);
-        System.out.println("DP:     " + d.coinCount + " coins " + d.coinsUsed);
-        
-        
-        // trying waysCounter 
+        for (CoinChangeSolver solver : solvers) {
+            Result r = solver.solve(gbp, amount);
+            System.out.printf("%-20s %d coins %-14s %s%n", solver.name(), r.coinCount,
+                r.coinsUsed, BFSVerifier.verify(r, gbp, amount));
+        }
+
+        // Ways counter
         int[] usd = CurrencyLoader.load("data/usd.txt");
-        System.out.println("Ways to make $1: " + WaysCounter.count(usd, 100));   // 293
+        System.out.println("Ways to make $1: " + WaysCounter.count(usd, 100));   // 293 (292 if usd.txt has no 100)
 
         int[] small = {1, 2};
         System.out.println("Ways to make 4 with {1,2}: " + WaysCounter.count(small, 4));  // 3
+
+        // Benchmark (comment out if you just want the quick demo)
+        System.out.println();
+        Benchmark.run();
     }
 }
