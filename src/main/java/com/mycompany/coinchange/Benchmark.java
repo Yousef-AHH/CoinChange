@@ -13,7 +13,7 @@ public class Benchmark {
     private static final String[] FILES = {"data/usd.txt", "data/eur.txt", "data/lbp.txt", "data/gbp_predecimal.txt"};
     private static final int[] AMOUNTS = {1_000, 10_000, 100_000, 1_000_000};
     private static final int WARMUP_RUNS = 10, TIMED_RUNS = 25;
-    private static final String ROW = "%-16s %-20s %10s %12s %12s %12s %10s %-16s\n";
+    private static final String ROW = "%-10s %-26s %10s %12s %12s %12s %8s  %-16s%n";
     private static long sink = 0;       // results summed here so the JIT can't skip the work
 
     public static void main(String[] args) throws IOException {
