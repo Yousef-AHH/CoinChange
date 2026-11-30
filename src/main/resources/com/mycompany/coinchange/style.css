@@ -1,0 +1,20 @@
+.root { -fx-font-size: 14px; }
+
+.error { -fx-text-fill: #b3261e; -fx-font-weight: bold; }
+.message { -fx-padding: 10; -fx-font-size: 16px; -fx-font-weight: bold; -fx-background-radius: 5; }
+.message-good    { -fx-background-color: #d7f2dc; -fx-text-fill: #0b5a1a; }
+.message-warning { -fx-background-color: #ffe9bd; -fx-text-fill: #6b4300; }
+.message-bad     { -fx-background-color: #fbdad8; -fx-text-fill: #8c1d18; }
+
+/* Benchmark chart: 0 Greedy, 1 DP, 2 Branch and Bound, 3 BFS (dash + shapes keep overlapping lines readable) */
+.chart-plot-background { -fx-background-color: white; }
+.chart-series-line { -fx-stroke-width: 2px; -fx-effect: null; }
+.default-color0.chart-series-line { -fx-stroke: #2a78d6; }
+.default-color1.chart-series-line { -fx-stroke: #eb6834; }
+.default-color2.chart-series-line { -fx-stroke: #1baf7a; -fx-stroke-dash-array: 8 6; }
+.default-color3.chart-series-line { -fx-stroke: #4a3aa7; }
+.chart-line-symbol { -fx-background-insets: 0; -fx-padding: 5px; }
+.default-color0.chart-line-symbol { -fx-background-color: #2a78d6; -fx-background-radius: 5px; }
+.default-color1.chart-line-symbol { -fx-background-color: #eb6834; -fx-background-radius: 0; }
+.default-color2.chart-line-symbol { -fx-background-color: #1baf7a; -fx-background-radius: 0; -fx-shape: "M0,10 L5,0 L10,10 Z"; }
+.default-color3.chart-line-symbol { -fx-background-color: #4a3aa7; -fx-background-radius: 0; -fx-shape: "M5,0 L10,5 L5,10 L0,5 Z"; }
