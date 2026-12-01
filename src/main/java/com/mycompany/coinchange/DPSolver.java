@@ -35,8 +35,9 @@ public class DPSolver implements CoinChangeSolver {
 
             for (int i = 0; i <= amount; i++) {
                 // Option A: don't use this coin -> same as the row above
-                dp[j][i] = dp[j - 1][i];                                  // option A
+                dp[j][i] = dp[j - 1][i];                                  
                 
+                // bikun infinity b3deen it changes it if the condition is true
                 if (coin <= i && dp[j][i - coin] != INF) {
                     dp[j][i] = Math.min(dp[j][i], dp[j][i - coin] + 1);   // min(A, B)
                 }
@@ -54,10 +55,10 @@ public class DPSolver implements CoinChangeSolver {
         int i = amount;
         while (i > 0) {
             if (dp[j][i] == dp[j - 1][i]) {
-                j--;                                // coin j wasn't needed -> move up a row
+                j--;                                // coin j wasn't needed , move up a row
             } else {
                 int coin = coins[j - 1];
-                used.add(coin);                     // coin j was used -> take it, stay in this row
+                used.add(coin);                     // coin j was used ,, take it, stay in this row
                 i = i - coin;
             }
         }
